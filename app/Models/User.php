@@ -29,6 +29,9 @@ class User extends Authenticatable
         'school_name',
         'last_login_at',
         'last_login_ip',
+        'verification_code',
+        'verification_code_expires_at',
+        'email_verified_at',
     ];
 
     protected $hidden = [

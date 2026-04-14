@@ -43,6 +43,8 @@ export default function Login() {
     }
   };
 
+
+
   // const handleSubmit = async (e) => {
   //   e.preventDefault();
   //   setLoading(true);
@@ -58,26 +60,23 @@ export default function Login() {
 
   //     toast.success(`Bienvenue, ${user.name} !`);
 
-  //     // ✅ Redirect arakaraka ny role
-  //     if (user.role === 'admin') {
-  //       navigate('/admin');
-  //     } else if (user.role === 'teacher') {
-  //       navigate('/teacher');
-  //     } else if (user.role === 'superadmin') {
-  //       navigate('/superadmin'); // student na hafa
-  //     } else {
-  //       navigate('/'); // student na hafa
-  //     }
+  //     // ✅ Redirect arakaraka ny role — AMPIO superadmin
+  //     const dashboards = {
+  //       superadmin: '/superadmin',
+  //       admin: '/admin',
+  //       teacher: '/my-student-absances',
+  //       student: '/my-grades',
+  //       parent: '/',
+  //     };
+  //     navigate(dashboards[user.role] ?? '/');
 
   //   } catch (error) {
   //     const status = error.response?.status;
   //     const responseData = error.response?.data;
 
   //     if (status === 401) {
-  //       // Identifiants invalides
   //       setErrors({ general: responseData?.error || 'Email ou mot de passe incorrect.' });
   //     } else if (status === 422 && responseData?.errors) {
-  //       // Validation errors Laravel
   //       setErrors(responseData.errors);
   //     } else {
   //       setErrors({ general: 'Une erreur est survenue. Veuillez réessayer.' });
@@ -87,7 +86,6 @@ export default function Login() {
   //     setLoading(false);
   //   }
   // };
-
 
 
   const handleSubmit = async (e) => {
@@ -105,7 +103,6 @@ export default function Login() {
 
       toast.success(`Bienvenue, ${user.name} !`);
 
-      // ✅ Redirect arakaraka ny role — AMPIO superadmin
       const dashboards = {
         superadmin: '/superadmin',
         admin: '/admin',
@@ -118,6 +115,18 @@ export default function Login() {
     } catch (error) {
       const status = error.response?.status;
       const responseData = error.response?.data;
+
+      // ← Email tsy mbola verified
+      if (status === 403 && responseData?.needs_verify) {
+        toast.error('Email non vérifié. Un nouveau code a été envoyé !');
+        navigate('/verify-email', {
+          state: {
+            user_id: responseData.user_id,
+            email: responseData.email,
+          }
+        });
+        return;
+      }
 
       if (status === 401) {
         setErrors({ general: responseData?.error || 'Email ou mot de passe incorrect.' });

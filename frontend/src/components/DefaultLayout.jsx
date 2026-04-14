@@ -531,7 +531,7 @@ export default function DefaultLayout() {
                 </button>
               </>
             ) : (
-              <Link to="/login" className="sl-login-btn">
+              <Link to="/login" className="sl-login-btn truncate">
                 Se connecter
               </Link>
             )}

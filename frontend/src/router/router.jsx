@@ -58,6 +58,7 @@ import Contact from "../pages/Contact";
 import Faq from "../pages/Faq";
 import FaqManager from "../pages/admin/FaqManager";
 import Contacts from "../pages/admin/Contacts";
+import VerifyEmail from "../pages/VerifyEmail";
 
 const router = createBrowserRouter([
     // ── Guest routes ──────────────────────────────────────────────────────────
@@ -66,6 +67,7 @@ const router = createBrowserRouter([
         children: [
             { path: '/login', element: <GuestRoute><Login /></GuestRoute> },
             { path: '/register', element: <GuestRoute><Register /></GuestRoute> },
+            { path: '/verify-email', element: <GuestRoute><VerifyEmail /></GuestRoute> },
             { path: '/forgot-password', element: <GuestRoute><ForgotPassword /></GuestRoute> },
             { path: '/reset-password', element: <GuestRoute><ResetPassword /></GuestRoute> },
             

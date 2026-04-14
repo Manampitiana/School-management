@@ -194,6 +194,38 @@ function DeleteConfirmModal({ faq, onClose, onConfirm, deleting }) {
   );
 }
 
+// ─── Skeleton loading : tableau avec 4 lignes factices ───────────────────────
+function FaqTableSkeleton() {
+  return (
+    <div className="card bg-base-100 shadow border border-base-200 overflow-hidden animate-pulse">
+      <div className="overflow-x-auto">
+        <table className="table table-zebra w-full">
+          <thead>
+            <tr className="bg-base-200/60 text-base-content/70 text-xs uppercase tracking-wider">
+              <th>Ordre</th>
+              <th>Question</th>
+              <th>Réponse (aperçu)</th>
+              <th className="text-center">Statut</th>
+              <th className="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...Array(4)].map((_, i) => (
+              <tr key={i} className="hover:bg-base-200/40">
+                <td className="w-20 text-center"><div className="skeleton h-4 w-8 mx-auto"></div></td>
+                <td className="max-w-xs"><div className="skeleton h-4 w-48"></div></td>
+                <td className="max-w-md"><div className="skeleton h-4 w-64"></div></td>
+                <td className="text-center"><div className="skeleton h-5 w-16 mx-auto rounded-full"></div></td>
+                <td className="text-right"><div className="flex justify-end gap-1"><div className="skeleton h-8 w-8 rounded-btn"></div><div className="skeleton h-8 w-8 rounded-btn"></div></div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 // ─── Page principale ─────────────────────────────────────────────────────────
 export default function FaqManager() {
   const [faqs, setFaqs] = useState([]);
@@ -294,14 +326,33 @@ export default function FaqManager() {
     fetchFaqs();
   };
 
+  // Raha mbola loading -> mampiseho skeleton (tsy misy spinner)
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <span className="loading loading-spinner loading-lg text-primary" />
+      <div className="p-4 lg:p-6 space-y-6">
+        {/* Header + bouton (mitovy nefa misy skeleton kely) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="skeleton h-8 w-64"></div>
+            <div className="skeleton h-4 w-32 mt-2"></div>
+          </div>
+          <div className="skeleton h-10 w-36 rounded-btn"></div>
+        </div>
+
+        {/* Barre de recherche skeleton */}
+        <div className="card bg-base-100 shadow border border-base-200">
+          <div className="card-body p-4">
+            <div className="skeleton h-10 w-full rounded-lg"></div>
+          </div>
+        </div>
+
+        {/* Tableau skeleton */}
+        <FaqTableSkeleton />
       </div>
     );
   }
 
+  // Raha vita ny loading -> mampiseho ny tena contenu
   return (
     <div className="p-4 lg:p-6 space-y-6">
       {/* Header */}
@@ -359,7 +410,7 @@ export default function FaqManager() {
                   Statut <SortIcon field="is_active" />
                 </th>
                 <th className="text-right">Actions</th>
-               </tr>
+              </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
@@ -370,8 +421,8 @@ export default function FaqManager() {
                     <button onClick={handleAdd} className="btn btn-primary btn-sm mt-3">
                       <PlusIcon className="h-4 w-4" /> Ajouter une FAQ
                     </button>
-                   </td>
-                 </tr>
+                  </td>
+                </tr>
               ) : (
                 filtered.map((faq) => (
                   <tr key={faq.id} className="hover:bg-base-200/40 transition-colors">

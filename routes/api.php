@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\Route;
 // PUBLIC ROUTES — tsy mila auth
 // ══════════════════════════════════════════════════════════════════════════════
 Route::post('/register', [AuthController::class, 'register'])->middleware('guest');
+Route::post('/verify-email',  [AuthController::class, 'verifyEmail']); 
+Route::post('/resend-code',   [AuthController::class, 'resendCode']);  
 Route::post('/login',    [AuthController::class, 'login']);
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 Route::post('/reset-password', [AuthController::class, 'resetPassword']);
@@ -47,7 +49,12 @@ Route::get('/public-settings/{adminId}', function ($adminId) {
     return response()->json([
         'school_name' => \App\Models\Setting::get('school_name', '', (int)$adminId),
         'school_logo' => \App\Models\Setting::get('school_logo', '', (int)$adminId),
+         // ← VAOVAO ireto
+        'school_email'   => \App\Models\Setting::get('school_email',   '', (int)$adminId),
+        'school_phone'   => \App\Models\Setting::get('school_phone',   '', (int)$adminId),
+        'school_address' => \App\Models\Setting::get('school_address', '', (int)$adminId),
     ]);
+
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -115,8 +122,12 @@ Route::middleware(['auth:sanctum', 'subscription'])->group(function () {
 
     // ── Admin Dashboard ───────────────────────────────────────────────────────
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index']);
+    // -- Contacts (Admin mijery + mamaly messages)
     Route::get('/contacts', [ContactController::class, 'index']);
-
+    Route::patch('/contacts/{id}/mark-read', [ContactController::class, 'markRead']);
+    Route::post('/contacts/{id}/reply', [ContactController::class, 'reply']);
+    Route::delete('/contacts/{id}', [ContactController::class, 'destroy']);
+    Route::get('/contacts/unread-count', [ContactController::class, 'unreadCount']);
     // ── Academic Years ────────────────────────────────────────────────────────
     Route::get('/academic-years/current/active',     [AcademicYearController::class, 'current']);
     Route::post('/academic-years/{id}/close',        [AcademicYearController::class, 'close']);

@@ -23,7 +23,8 @@
     },
     "autoload": {
         "files": [
-            "app/helpers.php"
+            "app/helpers.php",
+            "app/Helpers/UserHelper.php" 
         ],
         "psr-4": {
             "App\\": "app/",

@@ -14,29 +14,29 @@ export default function Register() {
   const navigate = useNavigate();
   const { setCurrentUser, setUserToken } = useStateContext();
 
-  const location  = useLocation();
-  const planSlug  = new URLSearchParams(location.search).get('plan') ?? 'starter';
+  const location = useLocation();
+  const planSlug = new URLSearchParams(location.search).get('plan') ?? 'starter';
 
   // Label plan afiseho amin'ny user
   const planLabels = {
-    starter:       { label: 'Starter — Gratuit',         color: 'text-success',  bg: 'bg-success/10 border-success/20'  },
-    etablissement: { label: 'Établissement — 30j gratuit', color: 'text-primary', bg: 'bg-primary/10 border-primary/20'  },
-    reseau:        { label: 'Réseau — Sur devis',          color: 'text-info',    bg: 'bg-info/10 border-info/20'        },
+    starter: { label: 'Starter — Gratuit', color: 'text-success', bg: 'bg-success/10 border-success/20' },
+    etablissement: { label: 'Établissement — 30j gratuit', color: 'text-primary', bg: 'bg-primary/10 border-primary/20' },
+    reseau: { label: 'Réseau — Sur devis', color: 'text-info', bg: 'bg-info/10 border-info/20' },
   };
   const planInfo = planLabels[planSlug] ?? planLabels.starter;
 
   const [formData, setFormData] = useState({
-    name:                  "",
-    school_name:           "",   // ← VAOVAO
-    email:                 "",
-    password:              "",
+    name: "",
+    school_name: "",   // ← VAOVAO
+    email: "",
+    password: "",
     password_confirmation: "",
-    phone:                 "",
-    address:               "",
+    phone: "",
+    address: "",
   });
-  const [errors,      setErrors]      = useState({});
-  const [loading,     setLoading]     = useState(false);
-  const [showPwd,     setShowPwd]     = useState(false);
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
   const handleChange = (e) => {
@@ -49,26 +49,71 @@ export default function Register() {
   const getStrength = (pwd) => {
     if (!pwd) return null;
     let s = 0;
-    if (pwd.length >= 8)        s++;
-    if (/[A-Z]/.test(pwd))      s++;
-    if (/[0-9]/.test(pwd))      s++;
+    if (pwd.length >= 8) s++;
+    if (/[A-Z]/.test(pwd)) s++;
+    if (/[0-9]/.test(pwd)) s++;
     if (/[^A-Za-z0-9]/.test(pwd)) s++;
-    if (s <= 1) return { label: 'Faible',  color: 'bg-error',   text: 'text-error',   w: 'w-1/4' };
-    if (s === 2) return { label: 'Moyen',  color: 'bg-warning', text: 'text-warning', w: 'w-2/4' };
-    if (s === 3) return { label: 'Bon',    color: 'bg-info',    text: 'text-info',    w: 'w-3/4' };
-    return              { label: 'Fort',   color: 'bg-success', text: 'text-success', w: 'w-full' };
+    if (s <= 1) return { label: 'Faible', color: 'bg-error', text: 'text-error', w: 'w-1/4' };
+    if (s === 2) return { label: 'Moyen', color: 'bg-warning', text: 'text-warning', w: 'w-2/4' };
+    if (s === 3) return { label: 'Bon', color: 'bg-info', text: 'text-info', w: 'w-3/4' };
+    return { label: 'Fort', color: 'bg-success', text: 'text-success', w: 'w-full' };
   };
   const strength = getStrength(formData.password);
+
+  // const handleSubmit = async (e) => {
+  //   e.preventDefault();
+
+  //   // Validation client
+  //   const errs = {};
+  //   if (!formData.name.trim())        errs.name        = ["Le nom est requis"];
+  //   if (!formData.school_name.trim()) errs.school_name = ["Le nom de l'école est requis"];
+  //   if (!formData.email.trim())       errs.email       = ["L'email est requis"];
+  //   if (formData.password.length < 8) errs.password    = ["Minimum 8 caractères"];
+  //   if (formData.password !== formData.password_confirmation)
+  //     errs.password_confirmation = ["Les mots de passe ne correspondent pas"];
+
+  //   if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+
+  //   setLoading(true);
+  //   setErrors({});
+
+  //   try {
+  //     const { data } = await axiosClient.post("/register", {
+  //       name:                  formData.name,
+  //       school_name:           formData.school_name,
+  //       email:                 formData.email,
+  //       password:              formData.password,
+  //       password_confirmation: formData.password_confirmation,
+  //       phone:                 formData.phone   || null,
+  //       address:               formData.address || null,
+  //       plan:                  planSlug,
+  //     });
+
+  //     setCurrentUser(data.user);
+  //     setUserToken(data.token);
+  //     toast.success(data.message ?? "Compte créé avec succès !");
+  //     navigate("/admin");
+  //   } catch (error) {
+  //     if (error.response?.data?.errors) {
+  //       setErrors(error.response.data.errors);
+  //     } else {
+  //       toast.error("Une erreur est survenue. Veuillez réessayer.");
+  //     }
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     // Validation client
     const errs = {};
-    if (!formData.name.trim())        errs.name        = ["Le nom est requis"];
+    if (!formData.name.trim()) errs.name = ["Le nom est requis"];
     if (!formData.school_name.trim()) errs.school_name = ["Le nom de l'école est requis"];
-    if (!formData.email.trim())       errs.email       = ["L'email est requis"];
-    if (formData.password.length < 8) errs.password    = ["Minimum 8 caractères"];
+    if (!formData.email.trim()) errs.email = ["L'email est requis"];
+    if (formData.password.length < 8) errs.password = ["Minimum 8 caractères"];
     if (formData.password !== formData.password_confirmation)
       errs.password_confirmation = ["Les mots de passe ne correspondent pas"];
 
@@ -79,20 +124,26 @@ export default function Register() {
 
     try {
       const { data } = await axiosClient.post("/register", {
-        name:                  formData.name,
-        school_name:           formData.school_name,
-        email:                 formData.email,
-        password:              formData.password,
+        name: formData.name,
+        school_name: formData.school_name,
+        email: formData.email,
+        password: formData.password,
         password_confirmation: formData.password_confirmation,
-        phone:                 formData.phone   || null,
-        address:               formData.address || null,
-        plan:                  planSlug,
+        phone: formData.phone || null,
+        address: formData.address || null,
+        plan: planSlug,
       });
 
-      setCurrentUser(data.user);
-      setUserToken(data.token);
-      toast.success(data.message ?? "Compte créé avec succès !");
-      navigate("/admin");
+      toast.success(data.message ?? "Compte créé ! Vérifiez votre email.");
+
+      // ← Tsy mamerina token intsony — redirect verify
+      navigate("/verify-email", {
+        state: {
+          user_id: data.user_id,
+          email: data.email,
+        }
+      });
+
     } catch (error) {
       if (error.response?.data?.errors) {
         setErrors(error.response.data.errors);
@@ -290,12 +341,12 @@ export default function Register() {
               {formData.password_confirmation && (
                 formData.password === formData.password_confirmation
                   ? <p className="text-success text-xs mt-1 flex items-center gap-1">
-                      <CheckCircleIcon className="h-3 w-3" /> Les mots de passe correspondent
-                    </p>
+                    <CheckCircleIcon className="h-3 w-3" /> Les mots de passe correspondent
+                  </p>
                   : <p className="text-error text-xs mt-1 flex items-center gap-1">
-                      <ExclamationCircleIcon className="h-3 w-3" />
-                      {errors.password_confirmation?.[0] ?? "Les mots de passe ne correspondent pas"}
-                    </p>
+                    <ExclamationCircleIcon className="h-3 w-3" />
+                    {errors.password_confirmation?.[0] ?? "Les mots de passe ne correspondent pas"}
+                  </p>
               )}
             </div>
 

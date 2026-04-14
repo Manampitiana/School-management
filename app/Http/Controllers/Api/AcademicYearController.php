@@ -145,36 +145,62 @@ class AcademicYearController extends Controller
 
     // promoteStudents() — tsy ovaina be, ampio admin_id filter amin'ny User queries fotsiny
 
+
    
+
+
+    private function extractBaseLevel(string $className): string
+    {
+        // 1. Retirer les préfixes établissement
+        $prefixes = ['Lycée', 'Collège', 'Primaire', 'École', 'Ecole', 'Classe de'];
+        $name = trim($className);
+        foreach ($prefixes as $prefix) {
+            if (mb_stripos($name, $prefix) === 0) {
+                $name = trim(mb_substr($name, mb_strlen($prefix)));
+                break;
+            }
+        }
+
+        // 2. Retirer les suffixes: romains (I, II, III...), lettres (A, B...),
+        //    chiffres arabes (1, 2...) — précédés d'un espace/tiret/underscore
+        $name = trim(preg_replace(
+            '/[\s\-_]+(I{1,3}|IV|VI{0,3}|IX|X|[A-Z]{1,2}|\d+)$/u',
+            '',
+            $name
+        ));
+
+        return $name;
+    }
+
     public function promoteStudents($id)
     {
         $adminId = AdminContext::id();
-    
+
         $oldYear = AcademicYear::where('admin_id', $adminId)->findOrFail($id);
-    
+
         if ($oldYear->is_active) {
             return response()->json([
                 'error' => "Impossible de promouvoir depuis une année encore active ({$oldYear->name}). Clôturez-la d'abord."
             ], 422);
         }
-    
+
         $newYear = AcademicYear::where('is_active', true)
             ->where('admin_id', $adminId)
             ->first();
-    
+
         if (!$newYear) {
             return response()->json([
                 'error' => 'Aucune année active trouvée. Créez une nouvelle année scolaire et activez-la avant de promouvoir.'
             ], 422);
         }
-    
+
         if ($oldYear->id === $newYear->id) {
             return response()->json([
                 'error' => "Source et destination identiques ({$oldYear->name}). Créez une nouvelle année."
             ], 422);
         }
-    
-        // ── Mapping niveaux ───────────────────────────────────────────────────────
+
+        // ── Mapping niveaux (base levels seulement) ───────────────────────────
         $classMap = [
             'CP'        => 'CE1',
             'CE1'       => 'CE2',
@@ -189,60 +215,56 @@ class AcademicYearController extends Controller
             '1ère'      => 'Terminale',
             'Terminale' => 'Diplômé',
         ];
-    
-        // ── Élèves de cet admin — tsy misy map() manova attributes ───────────────
+
         $students = User::where('role', 'student')
             ->where('admin_id', $adminId)
             ->with('classe:id,name,level')
             ->get();
-    
+
         if ($students->isEmpty()) {
             return response()->json([
                 'error' => "Aucun élève trouvé pour cet établissement.",
-                'hint'  => User::where('role', 'student')->where('admin_id', $adminId)->count() . " élève(s) en DB",
             ], 422);
         }
-    
+
         $promoted    = 0;
         $graduated   = 0;
         $notPromoted = 0;
         $details     = [];
-    
-        // ← Passing score an'ny admin ity
+
         $passingScore = (float) \App\Models\Setting::get('passing_score', '10', $adminId);
-    
+
+        // ── Pré-charger toutes les classes de la nouvelle année ───────────────
+        // Évite N+1 queries dans la boucle
+        $newYearClasses = Classe::where('academic_year_id', $newYear->id)
+            ->where('admin_id', $adminId)
+            ->get();
+
         DB::beginTransaction();
         try {
             foreach ($students as $student) {
                 $currentClass     = $student->classe;
                 $currentClassName = $currentClass?->name;
-    
-                // ── Moyenne finale (tous trimestres) ──────────────────────────────
+
+                // ── Moyenne finale ────────────────────────────────────────────
                 $finalAvg = Grade::where('student_id', $student->id)
                     ->selectRaw('ROUND(SUM(score * coefficient) / NULLIF(SUM(coefficient), 0), 2) as avg')
                     ->value('avg');
-    
-                // ── Prochain niveau ───────────────────────────────────────────────
-                $nextClassName = null;
-                if ($currentClassName) {
-                    $nextClassName = $classMap[$currentClassName] ?? null;
-                    if (!$nextClassName) {
-                        // Ex: "6ème A" → "6ème"
-                        $base = trim(preg_replace('/\s+[A-Z]$/', '', $currentClassName));
-                        $nextClassName = $classMap[$base] ?? null;
-                    }
-                }
-    
-                // ── Status ────────────────────────────────────────────────────────
-                if ($nextClassName === 'Diplômé') {
+
+                // ── Extraire le base level du nom de classe actuelle ──────────
+                $baseLevel     = $currentClassName ? $this->extractBaseLevel($currentClassName) : null;
+                $nextBaseLevel = $baseLevel ? ($classMap[$baseLevel] ?? null) : null;
+
+                // ── Status ────────────────────────────────────────────────────
+                if ($nextBaseLevel === 'Diplômé') {
                     $status = 'graduated';
                 } elseif ($finalAvg !== null && $finalAvg >= $passingScore) {
                     $status = 'promoted';
                 } else {
                     $status = 'repeated';
                 }
-    
-                // ── Sauvegarder historique ────────────────────────────────────────
+
+                // ── Sauvegarder historique ────────────────────────────────────
                 StudentEnrollment::updateOrCreate(
                     [
                         'student_id'       => $student->id,
@@ -254,10 +276,9 @@ class AcademicYearController extends Controller
                         'status'        => $status,
                     ]
                 );
-    
-                // ── Gradué → retire de toute classe ──────────────────────────────
+
+                // ── Diplômé ───────────────────────────────────────────────────
                 if ($status === 'graduated') {
-                    // update() avec array — tsy manampy badge
                     User::where('id', $student->id)->update([
                         'class_id'         => null,
                         'academic_year_id' => null,
@@ -271,23 +292,30 @@ class AcademicYearController extends Controller
                     ];
                     continue;
                 }
-    
-                // ── Chercher classe dans nouvelle année ───────────────────────────
-                $nextClass = null;
-                if ($nextClassName) {
-                    $nextClass = Classe::where('academic_year_id', $newYear->id)
-                        ->where('admin_id', $adminId)
-                        ->where(function ($q) use ($nextClassName) {
-                            $q->where('name', $nextClassName)
-                            ->orWhere('name', 'LIKE', $nextClassName . ' %');
-                        })
-                        ->first();
+
+                // ── Trouver la classe cible dans la nouvelle année ────────────
+                // Stratégie: chercher par base level, prendre la première trouvée
+                // ou celle qui ressemble le plus au nom actuel (même suffixe)
+                $targetClass = null;
+
+                if ($status === 'promoted' && $nextBaseLevel) {
+                    $targetClass = $this->findBestMatchingClass(
+                        $newYearClasses,
+                        $nextBaseLevel,
+                        $currentClassName  // pour tenter de matcher le même suffixe
+                    );
+                } elseif ($status === 'repeated' && $baseLevel) {
+                    $targetClass = $this->findBestMatchingClass(
+                        $newYearClasses,
+                        $baseLevel,
+                        $currentClassName
+                    );
                 }
-    
-                // ── Promu ─────────────────────────────────────────────────────────
-                if ($status === 'promoted' && $nextClass) {
+
+                // ── Promu ─────────────────────────────────────────────────────
+                if ($status === 'promoted' && $targetClass) {
                     User::where('id', $student->id)->update([
-                        'class_id'         => $nextClass->id,
+                        'class_id'         => $targetClass->id,
                         'academic_year_id' => $newYear->id,
                     ]);
                     $promoted++;
@@ -295,20 +323,15 @@ class AcademicYearController extends Controller
                         'name'   => $student->name,
                         'status' => 'Promu ✅',
                         'from'   => $currentClassName,
-                        'to'     => $nextClass->name,
+                        'to'     => $targetClass->name,
                         'avg'    => $finalAvg,
                         'badge'  => 'promoted',
                     ];
-    
-                // ── Redoublant ────────────────────────────────────────────────────
+
+                    // ── Redoublant ────────────────────────────────────────────────
                 } elseif ($status === 'repeated') {
-                    $sameClass = Classe::where('academic_year_id', $newYear->id)
-                        ->where('admin_id', $adminId)
-                        ->where('name', $currentClassName)
-                        ->first();
-    
                     User::where('id', $student->id)->update([
-                        'class_id'         => $sameClass?->id,
+                        'class_id'         => $targetClass?->id,
                         'academic_year_id' => $newYear->id,
                     ]);
                     $notPromoted++;
@@ -316,12 +339,12 @@ class AcademicYearController extends Controller
                         'name'   => $student->name,
                         'status' => 'Redoublant 🔄',
                         'from'   => $currentClassName,
-                        'to'     => $sameClass?->name ?? '—',
+                        'to'     => $targetClass?->name ?? '—',
                         'avg'    => $finalAvg,
                         'badge'  => 'redouble',
                     ];
-    
-                // ── Promu mais classe introuvable ─────────────────────────────────
+
+                    // ── Promu mais classe introuvable ─────────────────────────────
                 } else {
                     User::where('id', $student->id)->update([
                         'academic_year_id' => $newYear->id,
@@ -329,16 +352,15 @@ class AcademicYearController extends Controller
                     $notPromoted++;
                     $details[] = [
                         'name'   => $student->name,
-                        'status' => "Classe '{$nextClassName}' introuvable dans {$newYear->name}",
+                        'status' => "Classe '{$nextBaseLevel}' introuvable dans {$newYear->name}",
                         'from'   => $currentClassName,
                         'avg'    => $finalAvg,
                         'badge'  => 'warning',
                     ];
                 }
             }
-    
+
             DB::commit();
-    
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -346,7 +368,7 @@ class AcademicYearController extends Controller
                 'details' => $e->getMessage(),
             ], 500);
         }
-    
+
         return response()->json([
             'message'      => 'Promotion effectuée avec succès',
             'from_year'    => $oldYear->name,
@@ -357,5 +379,48 @@ class AcademicYearController extends Controller
             'not_promoted' => $notPromoted,
             'details'      => $details,
         ]);
+    }
+
+    private function findBestMatchingClass(
+        \Illuminate\Support\Collection $classes,
+        string $targetBase,
+        ?string $sourceClass = null
+    ): ?\App\Models\Classe {
+
+        $candidates = $classes->filter(function ($class) use ($targetBase) {
+            return $this->extractBaseLevel($class->name) === $targetBase;
+        });
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        if ($candidates->count() === 1) {
+            return $candidates->first();
+        }
+
+        if ($sourceClass) {
+            $sourceSuffix = $this->extractSuffix($sourceClass);
+
+            if ($sourceSuffix) {
+                $matched = $candidates->first(function ($class) use ($sourceSuffix) {
+                    return $this->extractSuffix($class->name) === $sourceSuffix;
+                });
+
+                if ($matched) {
+                    return $matched;
+                }
+            }
+        }
+
+        return $candidates->first();
+    }
+
+    private function extractSuffix(string $className): ?string
+    {
+        if (preg_match('/[\s\-_]+(I{1,3}|IV|VI{0,3}|IX|X|[A-Z]{1,2}|\d+)$/u', $className, $matches)) {
+            return trim($matches[1]);
+        }
+        return null;
     }
 }

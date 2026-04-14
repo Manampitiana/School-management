@@ -1,4 +1,3 @@
-
 import {
   BuildingLibraryIcon, CameraIcon, CheckCircleIcon,
   KeyIcon, UserCircleIcon, Cog6ToothIcon, ArrowPathIcon,
@@ -32,6 +31,38 @@ function Field({ label, children, hint }) {
       {children}
       {hint && <p className="text-xs text-base-content/40 mt-1">{hint}</p>}
     </div>
+  );
+}
+
+// ── Skeleton pour l'onglet École ─────────────────────────────────────────────
+function SchoolSettingsSkeleton() {
+  return (
+    <Section icon={<BuildingLibraryIcon className="h-5 w-5 text-primary" />} title="Informations de l'établissement">
+      {/* Logo skeleton */}
+      <div className="flex items-center gap-4 mb-6 pb-6 border-b border-base-200">
+        <div className="skeleton w-20 h-20 rounded-2xl"></div>
+        <div className="space-y-2">
+          <div className="skeleton h-4 w-32"></div>
+          <div className="skeleton h-8 w-28 rounded-btn"></div>
+          <div className="skeleton h-3 w-40"></div>
+        </div>
+      </div>
+
+      {/* Formulaire skeleton : grid 2 colonnes */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {[1, 2, 3, 4, 5, 6].map(i => (
+          <div key={i} className="form-control">
+            <div className="skeleton h-4 w-24 mb-1"></div>
+            <div className="skeleton h-10 w-full rounded-lg"></div>
+          </div>
+        ))}
+      </div>
+
+      {/* Bouton save skeleton */}
+      <div className="flex justify-end mt-6">
+        <div className="skeleton h-10 w-32 rounded-btn"></div>
+      </div>
+    </Section>
   );
 }
 
@@ -131,9 +162,7 @@ export default function AdminSettings() {
 
       {/* ── Tab École ────────────────────────────────────────────────────── */}
       {tab === 'school' && (
-        schoolLoad ? (
-          <div className="flex justify-center py-12"><span className="loading loading-spinner loading-lg text-primary" /></div>
-        ) : (
+        schoolLoad ? <SchoolSettingsSkeleton /> : (
           <Section icon={<BuildingLibraryIcon className="h-5 w-5 text-primary" />} title="Informations de l'établissement">
 
             {/* Logo */}
@@ -147,7 +176,7 @@ export default function AdminSettings() {
                   } />
                   : <BuildingLibraryIcon className="h-8 w-8 text-base-content/20" />
                 }
-                {console.log(school.school_logo)}
+                {/* {console.log(school.school_logo)} */}
               </div>
               <div>
                 <p className="font-semibold text-sm mb-1">Logo de l'école</p>
